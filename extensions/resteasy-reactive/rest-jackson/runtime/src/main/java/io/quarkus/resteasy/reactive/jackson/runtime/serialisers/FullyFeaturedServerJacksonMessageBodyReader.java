@@ -67,10 +67,10 @@ public class FullyFeaturedServerJacksonMessageBodyReader extends AbstractServerJ
             return doReadFrom(type, genericType, mediaType, entityStream);
         } catch (MismatchedInputException e) {
             /*
-             * The request body does not match the expected type. This is a client error, which we turn into an
-             * HTTP 400 response here rather than with a global exception mapper, so that a MismatchedInputException
-             * thrown by application code is not mistaken for one. In Dev and Test modes, the response describes
-             * which part of the input did not match.
+             * The request body does not match the expected type. This is a client error, mapped to an HTTP 400
+             * response through a dedicated exception rather than a global mapper for MismatchedInputException, so
+             * that a MismatchedInputException thrown by application code is not mistaken for one. In Dev and Test
+             * modes, the response describes which part of the input did not match.
              */
             throw RequestBodyMismatchedInputHandler.forRequestBody(e);
         } catch (InvalidDefinitionException e) {

@@ -2,8 +2,6 @@ package io.quarkus.resteasy.reactive.jackson.runtime.mappers;
 
 import java.util.Map;
 
-import jakarta.ws.rs.WebApplicationException;
-
 import org.jboss.resteasy.reactive.server.core.CurrentRequestManager;
 import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 import org.jboss.resteasy.reactive.server.core.RuntimeExceptionMapper;
@@ -15,9 +13,9 @@ import tools.jackson.databind.exc.MismatchedInputException;
  * Decides what the Jackson message body readers throw when a request body does not match the expected type.
  * <p>
  * A {@link MismatchedInputException} is not mapped globally, because application code can throw it too, for instance
- * when it parses data from another system; that is a server error, not a client one. Instead, the readers turn the
- * exceptions they throw themselves into an HTTP 400 response, unless the application handles them with its own
- * exception mapper or has turned off the built-in handling.
+ * when it parses data from another system; that is a server error, not a client one. Instead, the readers wrap the
+ * exceptions they throw themselves in a {@link RequestBodyMismatchedInputException}, mapped to an HTTP 400 response,
+ * unless the application handles them with its own exception mapper or has turned off the built-in handling.
  */
 public final class RequestBodyMismatchedInputHandler {
 
@@ -39,8 +37,7 @@ public final class RequestBodyMismatchedInputHandler {
             // the application handles it, as it did when this was a global exception mapper
             return exception;
         }
-        return new WebApplicationException(exception,
-                BuiltinMismatchedInputExceptionMapper.toBadRequestResponse(exception));
+        return new RequestBodyMismatchedInputException(exception);
     }
 
     /**

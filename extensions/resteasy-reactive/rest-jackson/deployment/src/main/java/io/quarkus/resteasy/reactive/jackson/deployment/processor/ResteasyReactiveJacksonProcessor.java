@@ -21,6 +21,7 @@ import jakarta.inject.Singleton;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.RuntimeType;
 import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.MediaType;
@@ -68,6 +69,8 @@ import io.quarkus.resteasy.reactive.jackson.SecureField;
 import io.quarkus.resteasy.reactive.jackson.common.deployment.processor.ResteasyReactiveJacksonProviderDefinedBuildItem;
 import io.quarkus.resteasy.reactive.jackson.runtime.ResteasyReactiveServerJacksonRecorder;
 import io.quarkus.resteasy.reactive.jackson.runtime.mappers.NativeInvalidDefinitionExceptionMapper;
+import io.quarkus.resteasy.reactive.jackson.runtime.mappers.RequestBodyMismatchedInputException;
+import io.quarkus.resteasy.reactive.jackson.runtime.mappers.RequestBodyMismatchedInputExceptionMapper;
 import io.quarkus.resteasy.reactive.jackson.runtime.mappers.RequestBodyMismatchedInputHandler;
 import io.quarkus.resteasy.reactive.jackson.runtime.security.RolesAllowedConfigExpStorage;
 import io.quarkus.resteasy.reactive.jackson.runtime.security.SecurityCustomSerialization;
@@ -84,6 +87,7 @@ import io.quarkus.resteasy.reactive.server.deployment.ContextResolversBuildItem;
 import io.quarkus.resteasy.reactive.server.deployment.ResteasyReactiveResourceMethodEntriesBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.ResponseTypeUnwrapperBuildItem;
 import io.quarkus.resteasy.reactive.spi.CustomExceptionMapperBuildItem;
+import io.quarkus.resteasy.reactive.spi.ExceptionMapperBuildItem;
 import io.quarkus.resteasy.reactive.spi.MessageBodyReaderBuildItem;
 import io.quarkus.resteasy.reactive.spi.MessageBodyWriterBuildItem;
 import io.quarkus.security.spi.RolesAllowedConfigExpResolverBuildItem;
@@ -132,10 +136,20 @@ public class ResteasyReactiveJacksonProcessor {
     }
 
     /**
-     * A request body that does not match the expected type is turned into an HTTP 400 response by the Jackson readers
-     * themselves, see {@link RequestBodyMismatchedInputHandler}. The built-in mapper is not registered globally, so that a
-     * {@code MismatchedInputException} thrown by application code is handled like any other exception.
+     * A request body that does not match the expected type is wrapped by the Jackson readers in a
+     * {@link RequestBodyMismatchedInputException}, mapped to an HTTP 400 response, see
+     * {@link RequestBodyMismatchedInputHandler}. No mapper is registered for {@code MismatchedInputException} itself, so
+     * that one thrown by application code is handled like any other exception.
      */
+    @BuildStep
+    void requestBodyMismatchedInputExceptionMapper(ResteasyReactiveConfig config,
+            BuildProducer<ExceptionMapperBuildItem> producer) {
+        if (isBuiltinMismatchedInputHandlingEnabled(config)) {
+            producer.produce(new ExceptionMapperBuildItem(RequestBodyMismatchedInputExceptionMapper.class.getName(),
+                    RequestBodyMismatchedInputException.class.getName(), Priorities.USER + 100, false));
+        }
+    }
+
     @BuildStep
     void requestBodyMismatchedInputHandling(ResteasyReactiveConfig config, ServiceRegistrar serviceRegistrar) {
         boolean enabled = isBuiltinMismatchedInputHandlingEnabled(config);
