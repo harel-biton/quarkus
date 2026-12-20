@@ -27,7 +27,7 @@ public class MismatchedInputExceptionOriginTest {
     @RegisterExtension
     static QuarkusExtensionTest test = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(Body.class, Dto.class, ParsingResource.class,
-                    ResourceWithClassLevelMapper.class));
+                    ResourceWithClassLevelMapper.class, ResourceWithClassLevelGenericMapper.class));
 
     @Test
     public void mismatchedRequestBodyIsClientError() {
@@ -45,6 +45,12 @@ public class MismatchedInputExceptionOriginTest {
     public void classLevelMapperStillHandlesMismatchedRequestBody() {
         RestAssured.with().contentType("application/json").body("[1,2,3]").post("/class-level-mapper")
                 .then().statusCode(418).body(is("handled by class-level mapper"));
+    }
+
+    @Test
+    public void classLevelGenericMapperStillHandlesMismatchedRequestBody() {
+        RestAssured.with().contentType("application/json").body("[1,2,3]").post("/class-level-generic-mapper")
+                .then().statusCode(503).body(is("handled by class-level generic mapper"));
     }
 
     @Path("/parsing")
@@ -74,6 +80,21 @@ public class MismatchedInputExceptionOriginTest {
         @ServerExceptionMapper
         public Response map(MismatchedInputException exception) {
             return Response.status(418).entity("handled by class-level mapper").build();
+        }
+    }
+
+    @Path("/class-level-generic-mapper")
+    public static class ResourceWithClassLevelGenericMapper {
+
+        @POST
+        @Consumes(MediaType.APPLICATION_JSON)
+        public String read(Body body) {
+            return "ok";
+        }
+
+        @ServerExceptionMapper
+        public Response map(Exception exception) {
+            return Response.status(503).entity("handled by class-level generic mapper").build();
         }
     }
 
