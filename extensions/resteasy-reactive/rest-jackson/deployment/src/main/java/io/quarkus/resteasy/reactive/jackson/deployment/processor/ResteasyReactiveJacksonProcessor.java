@@ -21,7 +21,6 @@ import jakarta.inject.Singleton;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
-import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.RuntimeType;
 import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.MediaType;
@@ -60,6 +59,7 @@ import io.quarkus.resteasy.reactive.common.deployment.JaxRsResourceIndexBuildIte
 import io.quarkus.resteasy.reactive.common.deployment.QuarkusResteasyReactiveDotNames;
 import io.quarkus.resteasy.reactive.common.deployment.ResourceScanningResultBuildItem;
 import io.quarkus.resteasy.reactive.common.deployment.ServerDefaultProducesHandlerBuildItem;
+import io.quarkus.resteasy.reactive.common.runtime.ResteasyReactiveConfig;
 import io.quarkus.resteasy.reactive.jackson.CustomDeserialization;
 import io.quarkus.resteasy.reactive.jackson.CustomSerialization;
 import io.quarkus.resteasy.reactive.jackson.DisableSecureSerialization;
@@ -68,6 +68,7 @@ import io.quarkus.resteasy.reactive.jackson.SecureField;
 import io.quarkus.resteasy.reactive.jackson.common.deployment.processor.ResteasyReactiveJacksonProviderDefinedBuildItem;
 import io.quarkus.resteasy.reactive.jackson.runtime.ResteasyReactiveServerJacksonRecorder;
 import io.quarkus.resteasy.reactive.jackson.runtime.mappers.NativeInvalidDefinitionExceptionMapper;
+import io.quarkus.resteasy.reactive.jackson.runtime.mappers.RequestBodyMismatchedInputHandler;
 import io.quarkus.resteasy.reactive.jackson.runtime.security.RolesAllowedConfigExpStorage;
 import io.quarkus.resteasy.reactive.jackson.runtime.security.SecurityCustomSerialization;
 import io.quarkus.resteasy.reactive.jackson.runtime.serialisers.BasicServerJacksonMessageBodyWriter;
@@ -83,7 +84,6 @@ import io.quarkus.resteasy.reactive.server.deployment.ContextResolversBuildItem;
 import io.quarkus.resteasy.reactive.server.deployment.ResteasyReactiveResourceMethodEntriesBuildItem;
 import io.quarkus.resteasy.reactive.server.spi.ResponseTypeUnwrapperBuildItem;
 import io.quarkus.resteasy.reactive.spi.CustomExceptionMapperBuildItem;
-import io.quarkus.resteasy.reactive.spi.ExceptionMapperBuildItem;
 import io.quarkus.resteasy.reactive.spi.MessageBodyReaderBuildItem;
 import io.quarkus.resteasy.reactive.spi.MessageBodyWriterBuildItem;
 import io.quarkus.security.spi.RolesAllowedConfigExpResolverBuildItem;
@@ -92,7 +92,6 @@ import io.quarkus.vertx.deployment.ReinitializeVertxJsonBuildItem;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.exc.MismatchedInputException;
 
 public class ResteasyReactiveJacksonProcessor {
 
@@ -132,17 +131,28 @@ public class ResteasyReactiveJacksonProcessor {
         return new ReinitializeVertxJsonBuildItem();
     }
 
+    /**
+     * A request body that does not match the expected type is turned into an HTTP 400 response by the Jackson readers
+     * themselves, see {@link RequestBodyMismatchedInputHandler}. The built-in mapper is not registered globally, so that a
+     * {@code MismatchedInputException} thrown by application code is handled like any other exception.
+     */
     @BuildStep
-    void exceptionMappers(BuildProducer<ExceptionMapperBuildItem> producer) {
+    void requestBodyMismatchedInputHandling(ResteasyReactiveConfig config, ServiceRegistrar serviceRegistrar) {
+        boolean enabled = isBuiltinMismatchedInputHandlingEnabled(config);
+        serviceRegistrar.forService("io.quarkus.resteasy.reactive.jackson.request-body-mismatched-input")
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> RequestBodyMismatchedInputHandler.setBuiltinHandlingEnabled(enabled));
+    }
+
+    private static boolean isBuiltinMismatchedInputHandlingEnabled(ResteasyReactiveConfig config) {
         try {
             Thread.currentThread().getContextClassLoader().loadClass(DEFAULT_MISMATCHED_INPUT_EXCEPTION);
         } catch (NoClassDefFoundError | ClassNotFoundException e) {
             // the class is not available, likely due to quarkus.class-loading.removed-resources."io.quarkus\:quarkus-rest-jackson"=io/quarkus/resteasy/reactive/jackson/runtime/mappers/DefaultMismatchedInputException.class
-            return;
+            return false;
         }
-
-        producer.produce(new ExceptionMapperBuildItem(DEFAULT_MISMATCHED_INPUT_EXCEPTION,
-                MismatchedInputException.class.getName(), Priorities.USER + 100, false));
+        return !config.exceptionMapping().disableMapperFor().orElse(List.of())
+                .contains(DEFAULT_MISMATCHED_INPUT_EXCEPTION);
     }
 
     @BuildStep
