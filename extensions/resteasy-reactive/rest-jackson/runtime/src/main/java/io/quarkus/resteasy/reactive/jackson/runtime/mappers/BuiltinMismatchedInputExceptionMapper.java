@@ -10,11 +10,25 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.InvalidFormatException;
 import tools.jackson.databind.exc.MismatchedInputException;
 
+/**
+ * Builds the HTTP 400 response for a request body that does not match the expected type.
+ * <p>
+ * This class is not registered as a global exception mapper: the Jackson message body readers throw a
+ * {@link RequestBodyMismatchedInputException}, see {@link RequestBodyMismatchedInputHandler}. Its name is the one to use
+ * in {@code quarkus.rest.exception-mapping.disable-mapper-for} to turn this built-in handling off.
+ */
 @SuppressWarnings("unused")
 public class BuiltinMismatchedInputExceptionMapper implements ExceptionMapper<MismatchedInputException> {
 
     @Override
     public Response toResponse(MismatchedInputException exception) {
+        return toBadRequestResponse(exception);
+    }
+
+    /**
+     * Returns an HTTP 400 response; in Dev and Test modes, its entity describes which part of the input did not match.
+     */
+    public static Response toBadRequestResponse(MismatchedInputException exception) {
         var responseBuilder = Response.status(Response.Status.BAD_REQUEST);
         if (LaunchMode.current().isDevOrTest()) {
             List<JacksonException.Reference> path = exception.getPath();

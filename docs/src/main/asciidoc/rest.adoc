@@ -1525,16 +1525,24 @@ serialisation>>.
 
 ===== Exception handling
 
-By default, Quarkus provides a built-in `ExceptionMapper` for `MismatchedInputException` which returns an HTTP 400 status code
-along with a good error message in Dev and Test modes, about what went wrong during serialization of an entity.
+By default, when a request body does not match the expected type, Quarkus returns an HTTP 400 status code
+along with a good error message in Dev and Test modes, about what went wrong during deserialization of the entity.
+
+This only applies to the request body.
+A `MismatchedInputException` thrown by your own code, for example when it parses data received from another system,
+is handled like any other exception:
+by your exception mappers if they match it, otherwise as an HTTP 500 error that is logged.
+
+If you provide your own exception mapper for `MismatchedInputException` or one of its subtypes, either global or in the resource class,
+it handles the request body errors instead.
 
 [NOTE]
 ====
 There are situations where various Jackson related exceptions need to handled in a uniform way.For example, the application may need to handle all `JsonMappingException` the same way.
-This becomes a problem when taking JAX-RS / Jakarta REST rules into account, because the exception mapper `ExceptionMapper` for `MismatchedInputException` would be used instead of the user provide
+This becomes a problem for request bodies, because the built-in handling of `MismatchedInputException` would be used instead of the user provided
 `ExceptionMapper` for `JsonMappingException` (as `MismatchedInputException` is a subtype of `JsonMappingException`).
 
-To handle this, you can disable the built-in exception mapper:
+To handle this, you can disable the built-in handling:
 
 [source,properties]
 ----

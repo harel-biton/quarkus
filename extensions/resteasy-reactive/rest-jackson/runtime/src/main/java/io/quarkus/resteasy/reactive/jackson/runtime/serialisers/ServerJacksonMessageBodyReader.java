@@ -17,6 +17,7 @@ import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveResourceInfo;
 import org.jboss.resteasy.reactive.server.spi.ServerMessageBodyReader;
 import org.jboss.resteasy.reactive.server.spi.ServerRequestContext;
 
+import io.quarkus.resteasy.reactive.jackson.runtime.mappers.RequestBodyMismatchedInputHandler;
 import tools.jackson.core.exc.StreamConstraintsException;
 import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.databind.DatabindException;
@@ -43,13 +44,16 @@ public class ServerJacksonMessageBodyReader extends AbstractServerJacksonMessage
             MultivaluedMap<String, String> httpHeaders, InputStream entityStream) throws IOException, WebApplicationException {
         try {
             return doReadFrom(type, genericType, entityStream);
-        } catch (MismatchedInputException | InvalidDefinitionException e) {
+        } catch (MismatchedInputException e) {
             /*
-             * To extract additional details when running in dev mode or test mode, Quarkus previously offered the
-             * DefaultMismatchedInputException(Mapper). That mapper provides additional details about bad input,
-             * beyond Jackson's default, when running in Dev or Test mode. To preserve that behavior, we rethrow
-             * MismatchedInputExceptions we encounter.
-             *
+             * The request body does not match the expected type. This is a client error, mapped to an HTTP 400
+             * response through a dedicated exception rather than a global mapper for MismatchedInputException, so
+             * that a MismatchedInputException thrown by application code is not mistaken for one. In Dev and Test
+             * modes, the response describes which part of the input did not match.
+             */
+            throw RequestBodyMismatchedInputHandler.forRequestBody(e);
+        } catch (InvalidDefinitionException e) {
+            /*
              * An InvalidDefinitionException is thrown when there is a problem with the way a type is
              * set up/annotated for consumption by the Jackson API. We don't wrap it in a WebApplicationException
              * (as a Server Error), since unhandled exceptions will end up as a 500 anyway. In addition, this
@@ -61,8 +65,7 @@ public class ServerJacksonMessageBodyReader extends AbstractServerJacksonMessage
             /*
              * StreamReadException and DatabindException both represent client errors, covering malformed and
              * semantically invalid JSON respectively. Note that MismatchedInputException and
-             * InvalidDefinitionException are DatabindException subtypes that are handled separately above
-             * and are not wrapped as client errors here.
+             * InvalidDefinitionException are DatabindException subtypes that are handled separately above.
              *
              * StreamConstraintsException must be listed explicitly because it extends JsonProcessingException
              * directly rather than StreamReadException, and covers constraint violations such as a number
