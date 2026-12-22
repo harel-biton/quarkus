@@ -140,22 +140,23 @@ public class ResteasyReactiveJacksonProcessor {
      * {@link RequestBodyMismatchedInputException}, mapped to an HTTP 400 response, see
      * {@link RequestBodyMismatchedInputHandler}. No mapper is registered for {@code MismatchedInputException} itself, so
      * that one thrown by application code is handled like any other exception.
+     * <p>
+     * When the built-in handling is turned off, the readers rethrow the original exception instead.
      */
     @BuildStep
-    void requestBodyMismatchedInputExceptionMapper(ResteasyReactiveConfig config,
-            BuildProducer<ExceptionMapperBuildItem> producer) {
+    void requestBodyMismatchedInputHandling(ResteasyReactiveConfig config,
+            BuildProducer<ExceptionMapperBuildItem> producer, ServiceRegistrar serviceRegistrar) {
         if (isBuiltinMismatchedInputHandlingEnabled(config)) {
             producer.produce(new ExceptionMapperBuildItem(RequestBodyMismatchedInputExceptionMapper.class.getName(),
                     RequestBodyMismatchedInputException.class.getName(), Priorities.USER + 100, false));
+        } else {
+            serviceRegistrar.forService("io.quarkus.resteasy.reactive.jackson.disable-request-body-mismatched-input")
+                    .atPhase(Phase.STATIC_INIT)
+                    .onStart(ctx -> {
+                        RequestBodyMismatchedInputHandler.setBuiltinHandlingEnabled(false);
+                        ctx.onStop(() -> RequestBodyMismatchedInputHandler.setBuiltinHandlingEnabled(true));
+                    });
         }
-    }
-
-    @BuildStep
-    void requestBodyMismatchedInputHandling(ResteasyReactiveConfig config, ServiceRegistrar serviceRegistrar) {
-        boolean enabled = isBuiltinMismatchedInputHandlingEnabled(config);
-        serviceRegistrar.forService("io.quarkus.resteasy.reactive.jackson.request-body-mismatched-input")
-                .atPhase(Phase.STATIC_INIT)
-                .onStart(ctx -> RequestBodyMismatchedInputHandler.setBuiltinHandlingEnabled(enabled));
     }
 
     private static boolean isBuiltinMismatchedInputHandlingEnabled(ResteasyReactiveConfig config) {

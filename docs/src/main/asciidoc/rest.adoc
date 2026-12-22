@@ -1528,9 +1528,10 @@ serialisation>>.
 By default, when a request body does not match the expected type, Quarkus returns an HTTP 400 status code
 along with a good error message in Dev and Test modes, about what went wrong during deserialization of the entity.
 
-This only applies to the request body. A `MismatchedInputException` thrown by your own code, for example when it
-parses data received from another system, is handled like any other exception: by your exception mappers if they match it,
-otherwise as an HTTP 500 error that is logged.
+This only applies to the request body.
+A `MismatchedInputException` thrown by your own code, for example when it parses data received from another system,
+is handled like any other exception:
+by your exception mappers if they match it, otherwise as an HTTP 500 error that is logged.
 
 If you provide your own exception mapper for `MismatchedInputException` or one of its subtypes, either global or in the resource class,
 it handles the request body errors instead.

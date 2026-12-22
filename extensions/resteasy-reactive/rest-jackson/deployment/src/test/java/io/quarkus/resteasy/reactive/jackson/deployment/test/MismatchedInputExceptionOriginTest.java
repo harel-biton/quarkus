@@ -1,6 +1,9 @@
 package io.quarkus.resteasy.reactive.jackson.deployment.test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.CoreMatchers.is;
+
+import java.util.logging.Level;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -27,7 +30,13 @@ public class MismatchedInputExceptionOriginTest {
     @RegisterExtension
     static QuarkusExtensionTest test = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(Body.class, Dto.class, ParsingResource.class,
-                    ResourceWithClassLevelMapper.class, ResourceWithClassLevelGenericMapper.class));
+                    ResourceWithClassLevelMapper.class, ResourceWithClassLevelGenericMapper.class))
+            // only the exception thrown by application code is logged as an error
+            .setLogRecordPredicate(record -> record.getLevel().intValue() >= Level.SEVERE.intValue())
+            .assertLogRecords(records -> assertThat(records).singleElement()
+                    // the exception class is loaded by the application class loader, so compare by name
+                    .satisfies(record -> assertThat(record.getThrown().getClass().getName())
+                            .isEqualTo(MismatchedInputException.class.getName())));
 
     @Test
     public void mismatchedRequestBodyIsClientError() {

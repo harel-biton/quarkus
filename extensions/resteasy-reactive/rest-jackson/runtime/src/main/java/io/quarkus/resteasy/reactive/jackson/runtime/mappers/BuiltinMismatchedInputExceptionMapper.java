@@ -13,10 +13,9 @@ import tools.jackson.databind.exc.MismatchedInputException;
 /**
  * Builds the HTTP 400 response for a request body that does not match the expected type.
  * <p>
- * This class is no longer registered as a global exception mapper: the Jackson message body readers throw a
- * {@link RequestBodyMismatchedInputException} instead, see {@link RequestBodyMismatchedInputHandler}. Its name is still
- * the one to use in
- * {@code quarkus.rest.exception-mapping.disable-mapper-for} to turn this built-in handling off.
+ * This class is not registered as a global exception mapper: the Jackson message body readers throw a
+ * {@link RequestBodyMismatchedInputException}, see {@link RequestBodyMismatchedInputHandler}. Its name is the one to use
+ * in {@code quarkus.rest.exception-mapping.disable-mapper-for} to turn this built-in handling off.
  */
 @SuppressWarnings("unused")
 public class BuiltinMismatchedInputExceptionMapper implements ExceptionMapper<MismatchedInputException> {
