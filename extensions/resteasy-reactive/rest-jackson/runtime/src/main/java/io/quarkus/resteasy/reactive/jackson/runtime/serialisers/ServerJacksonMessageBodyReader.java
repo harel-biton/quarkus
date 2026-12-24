@@ -48,7 +48,8 @@ public class ServerJacksonMessageBodyReader extends AbstractServerJacksonMessage
              * To extract additional details when running in dev mode or test mode, Quarkus previously offered the
              * DefaultMismatchedInputException(Mapper). That mapper provides additional details about bad input,
              * beyond Jackson's default, when running in Dev or Test mode. To preserve that behavior, we rethrow
-             * MismatchedInputExceptions we encounter.
+             * MismatchedInputExceptions we encounter, recording that they come from the request body: a
+             * MismatchedInputException thrown by application code is not a client error.
              *
              * An InvalidDefinitionException is thrown when there is a problem with the way a type is
              * set up/annotated for consumption by the Jackson API. We don't wrap it in a WebApplicationException
@@ -56,6 +57,9 @@ public class ServerJacksonMessageBodyReader extends AbstractServerJacksonMessage
              * allows built-in features like the NativeInvalidDefinitionExceptionMapper to be registered and
              * communicate potential Jackson integration issues, and potential solutions for resolving them.
              */
+            if (e instanceof MismatchedInputException mismatchedInput) {
+                throw requestBodyMismatch(mismatchedInput);
+            }
             throw e;
         } catch (StreamReadException | DatabindException | StreamConstraintsException e) {
             /*
