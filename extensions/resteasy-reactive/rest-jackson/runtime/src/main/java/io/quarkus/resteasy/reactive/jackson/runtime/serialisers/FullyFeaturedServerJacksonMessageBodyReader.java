@@ -64,23 +64,23 @@ public class FullyFeaturedServerJacksonMessageBodyReader extends AbstractServerJ
             MultivaluedMap<String, String> httpHeaders, InputStream entityStream) throws IOException, WebApplicationException {
         try {
             return doReadFrom(type, genericType, mediaType, entityStream);
-        } catch (MismatchedInputException | InvalidDefinitionException e) {
+        } catch (MismatchedInputException e) {
             /*
              * To extract additional details when running in dev mode or test mode, Quarkus previously offered the
              * DefaultMismatchedInputException(Mapper). That mapper provides additional details about bad input,
              * beyond Jackson's default, when running in Dev or Test mode. To preserve that behavior, we rethrow
              * MismatchedInputExceptions we encounter, recording that they come from the request body: a
              * MismatchedInputException thrown by application code is not a client error.
-             *
+             */
+            throw requestBodyMismatch(e);
+        } catch (InvalidDefinitionException e) {
+            /*
              * An InvalidDefinitionException is thrown when there is a problem with the way a type is
              * set up/annotated for consumption by the Jackson API. We don't wrap it in a WebApplicationException
              * (as a Server Error), since unhandled exceptions will end up as a 500 anyway. In addition, this
              * allows built-in features like the NativeInvalidDefinitionExceptionMapper to be registered and
              * communicate potential Jackson integration issues, and potential solutions for resolving them.
              */
-            if (e instanceof MismatchedInputException mismatchedInput) {
-                throw requestBodyMismatch(mismatchedInput);
-            }
             throw e;
         } catch (StreamReadException | DatabindException | StreamConstraintsException e) {
             /*
