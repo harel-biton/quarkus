@@ -13,12 +13,18 @@ import jakarta.ws.rs.core.MultivaluedMap;
 
 import org.jboss.resteasy.reactive.common.providers.serialisers.AbstractJsonMessageBodyReader;
 import org.jboss.resteasy.reactive.common.util.EmptyInputStream;
+import org.jboss.resteasy.reactive.server.core.CurrentRequestManager;
+import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
 
 import io.quarkus.arc.impl.LazyValue;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 public abstract class AbstractServerJacksonMessageBodyReader extends AbstractJsonMessageBodyReader {
+
+    private static final String REQUEST_BODY_MISMATCH_PROPERTY = AbstractServerJacksonMessageBodyReader.class.getName()
+            + ".requestBodyMismatch";
 
     protected final LazyValue<ObjectReader> defaultReader;
 
@@ -45,6 +51,27 @@ public abstract class AbstractServerJacksonMessageBodyReader extends AbstractJso
 
     protected ObjectReader getEffectiveReader() {
         return defaultReader.get();
+    }
+
+    /**
+     * Records that the given exception was thrown while reading the body of the current request, so that the
+     * {@code BuiltinMismatchedInputExceptionMapper} maps it to an HTTP 400 response.
+     */
+    protected static MismatchedInputException requestBodyMismatch(MismatchedInputException exception) {
+        ResteasyReactiveRequestContext context = CurrentRequestManager.get();
+        if (context != null) {
+            context.setProperty(REQUEST_BODY_MISMATCH_PROPERTY, exception);
+        }
+        return exception;
+    }
+
+    /**
+     * Whether the given exception was thrown while reading the body of the current request, rather than by application
+     * code.
+     */
+    public static boolean isRequestBodyMismatch(MismatchedInputException exception) {
+        ResteasyReactiveRequestContext context = CurrentRequestManager.get();
+        return context != null && context.getProperty(REQUEST_BODY_MISMATCH_PROPERTY) == exception;
     }
 
     private Object doReadFrom(Class<Object> type, Type genericType, InputStream entityStream) throws IOException {

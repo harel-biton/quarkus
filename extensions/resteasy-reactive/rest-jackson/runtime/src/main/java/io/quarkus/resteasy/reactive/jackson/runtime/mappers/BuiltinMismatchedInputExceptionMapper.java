@@ -5,6 +5,7 @@ import java.util.List;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 
+import io.quarkus.resteasy.reactive.jackson.runtime.serialisers.AbstractServerJacksonMessageBodyReader;
 import io.quarkus.runtime.LaunchMode;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.InvalidFormatException;
@@ -15,6 +16,12 @@ public class BuiltinMismatchedInputExceptionMapper implements ExceptionMapper<Mi
 
     @Override
     public Response toResponse(MismatchedInputException exception) {
+        if (!AbstractServerJacksonMessageBodyReader.isRequestBodyMismatch(exception)) {
+            // Not a request body that does not match the expected type, but an exception thrown by application code,
+            // for instance when it parses data received from another system. This is a server error: handle it through
+            // the QuarkusErrorHandler, which will return HTTP status 500 and log the exception.
+            throw exception;
+        }
         var responseBuilder = Response.status(Response.Status.BAD_REQUEST);
         if (LaunchMode.current().isDevOrTest()) {
             List<JacksonException.Reference> path = exception.getPath();
