@@ -707,6 +707,23 @@ public abstract class ResteasyReactiveRequestContext
         return this;
     }
 
+    private static final String REQUEST_BODY_READ_EXCEPTION_PROPERTY_KEY = AbstractResteasyReactiveContext.CUSTOM_RR_PROPERTIES_PREFIX
+            + "RequestBodyReadException";
+
+    /**
+     * Returns the exception thrown by a {@code MessageBodyReader} or a {@link ReaderInterceptor} while reading the request
+     * body, if any. This lets an exception mapper tell it apart from an exception of the same type thrown by application
+     * code.
+     */
+    public Throwable getRequestBodyReadException() {
+        return (Throwable) getProperty(REQUEST_BODY_READ_EXCEPTION_PROPERTY_KEY);
+    }
+
+    public ResteasyReactiveRequestContext setRequestBodyReadException(Throwable throwable) {
+        setProperty(REQUEST_BODY_READ_EXCEPTION_PROPERTY_KEY, throwable);
+        return this;
+    }
+
     public ReaderInterceptor[] getReaderInterceptors() {
         return readerInterceptors;
     }
